@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JARVIS — Realtime AI Voice Assistant</title>
+<meta name="description" content="A premium, futuristic AI voice assistant interface." />
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bg0: '#050816',
+          bg1: '#0A1023',
+          bg2: '#111827',
+          cyan: '#00D9FF',
+          ebl: '#38BDF8',
+          soft: '#F8FAFC',
+          ok: '#22C55E',
+          warn: '#FACC15',
+          bad: '#EF4444',
+        },
+        fontFamily: {
+          display: ['"Space Grotesk"', 'sans-serif'],
+          body: ['Inter', 'sans-serif'],
+        },
+      },
+    },
+  }
+</script>
+
+<style>
+  :root{
+    --cyan: #00D9FF;
+    --ebl: #38BDF8;
+    --soft: #F8FAFC;
+    --ok: #22C55E;
+    --warn: #FACC15;
+    --bad: #EF4444;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    height: 100%;
+    background: #050816;
+  }
+
+  body{
+    font-family: 'Inter', sans-serif;
+    color: var(--soft);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection{ background: rgba(0,217,255,0.25); color: #fff; }
+
+  /* Focus visibility for accessibility */
+  a:focus-visible, button:focus-visible{
+    outline: 2px solid var(--cyan);
+    outline-offset: 4px;
+    border-radius: 12px;
+  }
+
+  /* ===================== Backdrop layers ===================== */
+  .bg-base{
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 8%, rgba(0,217,255,0.10), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 50% 100%, rgba(56,189,248,0.08), transparent 60%),
+      linear-gradient(180deg, #050816 0%, #0A1023 55%, #050816 100%);
+  }
+
+  .bg-grid{
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(56,189,248,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,0.06) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 0%, transparent 75%);
+            mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 0%, transparent 75%);
+    animation: gridDrift 40s linear infinite;
+    opacity: 0.7;
+  }
+
+  @keyframes gridDrift{
+    0%{ background-position: 0 0, 0 0; }
+    100%{ background-position: 56px 112px, 56px 112px; }
+  }
+
+  .bg-beams{
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    overflow: hidden;
+  }
+  .beam{
+    position: absolute;
+    width: 160%;
+    height: 1px;
+    left: -30%;
+    background: linear-gradient(90deg, transparent, rgba(0,217,255,0.35), transparent);
+    filter: blur(0.5px);
+    animation: beamMove 14s ease-in-out infinite;
+  }
+  .beam.b1{ top: 22%; animation-delay: 0s; opacity: 0.5;}
+  .beam.b2{ top: 68%; animation-delay: -6s; opacity: 0.35; }
+  .beam.b3{ top: 45%; animation-delay: -10s; opacity: 0.25; }
+  @keyframes beamMove{
+    0%, 100%{ transform: translateX(-6%) scaleX(1); opacity: 0.15; }
+    50%{ transform: translateX(6%) scaleX(1.05); opacity: 0.55; }
+  }
+
+  canvas#particles{
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none;
+  }
+
+  .vignette{
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, rgba(5,8,22,0.75) 100%);
+  }
+
+  /* ===================== Layout ===================== */
+  .stage{
+    position: relative; z-index: 2;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6rem 1.5rem 4rem;
+    gap: clamp(1.75rem, 4vw, 2.75rem);
+  }
+
+  .fade-up{
+    animation: fadeUp 0.9s cubic-bezier(.16,.84,.44,1) both;
+  }
+  @keyframes fadeUp{
+    0%{ opacity: 0; transform: translateY(14px); }
+    100%{ opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===================== Header ===================== */
+  .brand-title{
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.28em;
+    font-size: clamp(2.4rem, 8vw, 4.25rem);
+    line-height: 1;
+    text-align: center;
+    background: linear-gradient(180deg, #ffffff 0%, #d6f4ff 45%, #7fdcff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 60px rgba(0,217,255,0.25);
+    user-select: none;
+  }
+
+  .brand-subtitle{
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: clamp(0.72rem, 2vw, 0.9rem);
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: rgba(248,250,252,0.45);
+    text-align: center;
+    margin-top: 0.6rem;
+  }
+
+  /* ===================== Orb ===================== */
+  .orb-wrap{
+    position: relative;
+    width: clamp(210px, 40vw, 320px);
+    height: clamp(210px, 40vw, 320px);
+    display: flex; align-items: center; justify-content: center;
+    animation: orbFloat 7s ease-in-out infinite;
+  }
+  @keyframes orbFloat{
+    0%, 100%{ transform: translateY(0); }
+    50%{ transform: translateY(-10px); }
+  }
+
+  .orb-core{
+    position: absolute;
+    width: 46%; height: 46%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #eafcff 0%, #7fe9ff 22%, #00D9FF 46%, #0576a8 75%, transparent 100%);
+    box-shadow:
+      0 0 40px 6px rgba(0,217,255,0.55),
+      0 0 90px 20px rgba(0,217,255,0.28),
+      0 0 160px 50px rgba(56,189,248,0.15);
+    animation: coreBreathe 3.2s ease-in-out infinite;
+  }
+  @keyframes coreBreathe{
+    0%, 100%{ transform: scale(0.96); filter: brightness(1); }
+    50%{ transform: scale(1.05); filter: brightness(1.18); }
+  }
+
+  .orb-layer{
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(0,217,255,0.25);
+    background: radial-gradient(circle at 50% 50%, rgba(0,217,255,0.10), transparent 70%);
+  }
+  .orb-layer.l1{ width: 66%; height: 66%; animation: layerPulse 4s ease-in-out infinite; }
+  .orb-layer.l2{ width: 84%; height: 84%; animation: layerPulse 4s ease-in-out infinite 0.6s; opacity: 0.7; }
+  .orb-layer.l3{ width: 100%; height: 100%; animation: layerPulse 4s ease-in-out infinite 1.2s; opacity: 0.45; }
+  @keyframes layerPulse{
+    0%, 100%{ transform: scale(0.97); opacity: 0.5; }
+    50%{ transform: scale(1.02); opacity: 0.9; }
+  }
+
+  .orb-ring{
+    position: absolute;
+    border-radius: 50%;
+    border: 1px dashed rgba(56,189,248,0.35);
+  }
+  .orb-ring.r1{ width: 78%; height: 78%; animation: spin 18s linear infinite; }
+  .orb-ring.r2{ width: 96%; height: 96%; border-style: solid; border-color: rgba(0,217,255,0.14); animation: spin 26s linear infinite reverse; }
+  .orb-ring.r3{ width: 112%; height: 112%; border-color: rgba(56,189,248,0.10); animation: spin 34s linear infinite; }
+  @keyframes spin{ from{ transform: rotate(0deg);} to{ transform: rotate(360deg);} }
+
+  .orb-tick-ring{
+    position: absolute;
+    width: 96%; height: 96%;
+    border-radius: 50%;
+    animation: spin 26s linear infinite reverse;
+  }
+  .orb-tick-ring svg{ width: 100%; height: 100%; }
+
+  .orb-particle{
+    position: absolute;
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: #bff5ff;
+    box-shadow: 0 0 6px 2px rgba(0,217,255,0.8);
+    top: 50%; left: 50%;
+    transform-origin: 0 0;
+  }
+
+  /* orb state modifiers */
+  .orb-wrap[data-state="offline"] .orb-core{ filter: grayscale(0.55) brightness(0.55); animation-duration: 5s; }
+  .orb-wrap[data-state="offline"] .orb-layer,
+  .orb-wrap[data-state="offline"] .orb-ring{ opacity: 0.35; }
+  .orb-wrap[data-state="offline"] .orb-particle{ opacity: 0.25; }
+
+  .orb-wrap[data-state="starting"] .orb-core{ animation-duration: 1.1s; filter: brightness(1.1) hue-rotate(-14deg); }
+  .orb-wrap[data-state="starting"] .orb-ring.r1{ animation-duration: 4s; }
+  .orb-wrap[data-state="starting"] .orb-ring.r2{ animation-duration: 6s; }
+
+  .orb-wrap[data-state="online"] .orb-core{ animation-duration: 2.4s; }
+
+  /* ===================== Glass card ===================== */
+  .glass{
+    background: linear-gradient(180deg, rgba(17,24,39,0.55), rgba(10,16,35,0.55));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(0,217,255,0.16);
+    box-shadow:
+      0 8px 32px rgba(0,0,0,0.35),
+      inset 0 1px 0 rgba(255,255,255,0.04);
+    border-radius: 20px;
+  }
+
+  .status-card{
+    padding: 0.9rem 1.75rem;
+    display: flex; align-items: center; gap: 0.75rem;
+    min-width: 230px;
+    justify-content: center;
+  }
+
+  .status-dot{
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--bad);
+    box-shadow: 0 0 10px 2px var(--bad);
+    animation: dotGlow 1.8s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes dotGlow{
+    0%, 100%{ opacity: 0.75; transform: scale(0.9); }
+    50%{ opacity: 1; transform: scale(1.15); }
+  }
+
+  .status-text{
+    font-weight: 500;
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    color: rgba(248,250,252,0.85);
+  }
+  .status-text b{ font-weight: 600; color: var(--soft); }
+
+  /* ===================== Buttons ===================== */
+  .btn-row{
+    display: flex; flex-wrap: wrap;
+    gap: 1rem;
+    width: 100%;
+    max-width: 460px;
+    justify-content: center;
+  }
+
+  .btn{
+    position: relative;
+    flex: 1 1 200px;
+    padding: 1rem 1.5rem;
+    border-radius: 14px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.35s ease, background 0.35s ease, border-color 0.35s ease, opacity 0.3s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active{ transform: scale(0.97); }
+
+  .btn-primary{
+    color: #04141c;
+    background: linear-gradient(135deg, var(--cyan), var(--ebl));
+    border: 1px solid rgba(0,217,255,0.6);
+    box-shadow: 0 0 18px rgba(0,217,255,0.35), 0 8px 24px rgba(0,217,255,0.15);
+  }
+  .btn-primary:hover:not(:disabled){
+    transform: translateY(-2px) scale(1.015);
+    box-shadow: 0 0 34px rgba(0,217,255,0.6), 0 12px 32px rgba(0,217,255,0.25);
+  }
+  .btn-primary:disabled{
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .btn-secondary{
+    color: rgba(248,250,252,0.85);
+    background: rgba(17,24,39,0.35);
+    border: 1px solid rgba(239,68,68,0.45);
+  }
+  .btn-secondary:hover:not(:disabled){
+    transform: translateY(-2px) scale(1.015);
+    border-color: rgba(239,68,68,0.85);
+    box-shadow: 0 0 26px rgba(239,68,68,0.28);
+    background: rgba(239,68,68,0.06);
+  }
+  .btn-secondary:disabled{
+    opacity: 0.3;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  footer.hint{
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(248,250,252,0.28);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+
+<body class="bg-bg0 font-body">
+
+  <!-- Background layers -->
+  <div class="bg-base"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-beams">
+    <div class="beam b1"></div>
+    <div class="beam b2"></div>
+    <div class="beam b3"></div>
+  </div>
+  <canvas id="particles"></canvas>
+  <div class="vignette"></div>
+
+  <main class="stage">
+
+    <!-- Header -->
+    <header class="fade-up" style="animation-delay: 0s;">
+      <h1 class="brand-title">JARVIS</h1>
+      <p class="brand-subtitle">Realtime AI Voice Assistant</p>
+    </header>
+
+    <!-- Orb -->
+    <div class="fade-up" style="animation-delay: 0.12s;">
+      <div class="orb-wrap" data-state="offline" id="orb" aria-hidden="true">
+        <div class="orb-ring r3"></div>
+        <div class="orb-ring r2"></div>
+        <div class="orb-tick-ring">
+          <svg viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="94" fill="none" stroke="rgba(0,217,255,0.12)" stroke-width="1" stroke-dasharray="1 7" />
+          </svg>
+        </div>
+        <div class="orb-ring r1"></div>
+        <div class="orb-layer l3"></div>
+        <div class="orb-layer l2"></div>
+        <div class="orb-layer l1"></div>
+        <div class="orb-core"></div>
+        <div id="orbParticles"></div>
+      </div>
+    </div>
+
+    <!-- Status card -->
+    <div class="glass status-card fade-up" style="animation-delay: 0.24s;" role="status" aria-live="polite">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text">Status: <b id="statusText">Offline</b></span>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-row fade-up" style="animation-delay: 0.36s;">
+      <button id="startBtn" class="btn btn-primary">Start Session</button>
+      <button id="endBtn" class="btn btn-secondary" disabled>End Session</button>
+    </div>
+
+    <footer class="hint fade-up" style="animation-delay: 0.48s;">Voice interface · Standing by</footer>
+
+  </main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Particle field (canvas) ---------- */
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let W, H;
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function initParticles(){
+    const count = Math.min(70, Math.floor((W * H) / 22000));
+    particles = Array.from({ length: count }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.4 + 0.4,
+      vy: -(Math.random() * 0.18 + 0.04),
+      vx: (Math.random() - 0.5) * 0.06,
+      a: Math.random() * 0.5 + 0.15,
+      tw: Math.random() * Math.PI * 2,
+    }));
+  }
+  initParticles();
+  window.addEventListener('resize', initParticles);
+
+  function drawParticles(){
+    ctx.clearRect(0, 0, W, H);
+    for(const p of particles){
+      p.y += p.vy;
+      p.x += p.vx;
+      p.tw += 0.02;
+      if(p.y < -10){ p.y = H + 10; p.x = Math.random() * W; }
+      if(p.x < -10) p.x = W + 10;
+      if(p.x > W + 10) p.x = -10;
+      const alpha = p.a * (0.6 + 0.4 * Math.sin(p.tw));
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(0, 217, 255, ${alpha.toFixed(3)})`;
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(drawParticles);
+  }
+  requestAnimationFrame(drawParticles);
+
+  /* ---------- Orbiting particles inside the orb ---------- */
+  const orbParticlesEl = document.getElementById('orbParticles');
+  const ORBIT_COUNT = 10;
+  const orbitDots = [];
+  for(let i = 0; i < ORBIT_COUNT; i++){
+    const dot = document.createElement('div');
+    dot.className = 'orb-particle';
+    orbParticlesEl.appendChild(dot);
+    orbitDots.push({
+      el: dot,
+      radius: 34 + Math.random() * 16, // percent of orb radius
+      speed: (Math.random() * 0.6 + 0.3) * (Math.random() < 0.5 ? 1 : -1),
+      angle: Math.random() * Math.PI * 2,
+      tilt: Math.random() * 0.6 + 0.2,
+    });
+  }
+
+  let t = 0;
+  function animateOrbit(){
+    t += 0.01;
+    const orbBox = document.getElementById('orb').getBoundingClientRect();
+    const size = orbBox.width || 260;
+    for(const d of orbitDots){
+      d.angle += 0.01 * d.speed;
+      const rad = (d.radius / 100) * size * 0.5;
+      const x = Math.cos(d.angle) * rad;
+      const y = Math.sin(d.angle) * rad * d.tilt;
+      d.el.style.transform = `translate(${x}px, ${y}px)`;
+      d.el.style.opacity = (0.35 + 0.45 * (Math.sin(t + d.angle) * 0.5 + 0.5)).toFixed(2);
+    }
+    requestAnimationFrame(animateOrbit);
+  }
+  requestAnimationFrame(animateOrbit);
+
+/* ---------- Backend ---------- */
+const API_BASE = "http://127.0.0.1:5000";
+
+/* ---------- UI Elements ---------- */
+const orb = document.getElementById("orb");
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+const startBtn = document.getElementById("startBtn");
+const endBtn = document.getElementById("endBtn");
+
+/* ---------- States ---------- */
+const STATES = {
+    offline: {
+        label: "Offline",
+        color: "#EF4444"
+    },
+    starting: {
+        label: "Starting...",
+        color: "#FACC15"
+    },
+    online: {
+        label: "Online",
+        color: "#22C55E"
+    },
+    error: {
+        label: "Connection Error",
+        color: "#EF4444"
+    }
+};
+
+/* ---------- Update UI ---------- */
+function setState(state) {
+    const s = STATES[state];
+    orb.setAttribute("data-state", state);
+    statusText.textContent = s.label;
+    statusDot.style.background = s.color;
+    statusDot.style.boxShadow = `0 0 10px 2px ${s.color}`;
+}
+
+/* ---------- Sync Status from Backend ---------- */
+async function syncStatus() {
+    try {
+        const response = await fetch("http://127.0.0.1:5000/status");
+        const data = await response.json();
+
+        if (data.status === "online") {
+            setState("online");
+            startBtn.disabled = true;
+            endBtn.disabled = false;
+        } else {
+            setState("offline");
+            startBtn.disabled = false;
+            endBtn.disabled = true;
+        }
+    } catch (err) {
+        console.error("Failed to fetch status:", err);
+    }
+}
+
+/* ---------- Start Session ---------- */
+async function startSession() {
+    startBtn.disabled = true;
+    endBtn.disabled = true;
+    setState("starting");
+
+    try {
+        const response = await fetch("http://127.0.0.1:5000/start", {
+            method: "POST"
+        });
+        const data = await response.json();
+        console.log(data);
+    } catch (err) {
+        console.error("Failed to start session:", err);
+        setState("error");
+        startBtn.disabled = false;
+        return;
+    }
+
+    await waitUntilOnline();
+}
+
+/* ---------- Poll status until backend reports online ---------- */
+async function waitUntilOnline() {
+    const maxAttempts = 90;
+    const intervalMs = 1000;
+    const minStartingMs = 22000; // minimum time "starting" stays visible
+
+    const startTime = Date.now();
+
+    for (let i = 0; i < maxAttempts; i++) {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/status");
+            const data = await response.json();
+
+            if (data.status === "online") {
+                const elapsed = Date.now() - startTime;
+                const remaining = minStartingMs - elapsed;
+
+                if (remaining > 0) {
+                    await new Promise(res => setTimeout(res, remaining));
+                }
+
+                setState("online");
+                endBtn.disabled = false;
+                return;
+            }
+        } catch (err) {
+            console.error("Status check failed:", err);
+        }
+        await new Promise(res => setTimeout(res, intervalMs));
+    }
+
+    // If it never came online within maxAttempts
+    setState("error");
+    startBtn.disabled = false;
+}
+
+/* ---------- End Session ---------- */
+async function endSession() {
+    endBtn.disabled = true;
+
+    try {
+        const response = await fetch("http://127.0.0.1:5000/stop", {
+            method: "POST"
+        });
+        const data = await response.json();
+        console.log(data);
+    } catch (err) {
+        console.error("Failed to stop session:", err);
+    }
+
+    await syncStatus();
+}
+
+/* ---------- Event Listeners ---------- */
+startBtn.addEventListener("click", startSession);
+endBtn.addEventListener("click", endSession);
+
+/* ---------- Initial Sync ---------- */
+syncStatus();
+})();
+</script>
+</body>
+</html>
